@@ -1,0 +1,8 @@
+node_modules/
+package-lock.json
+dist/
+coverage/
+.screenshots/
+apps/api/drizzle/
+apps/api/data/
+docs/design/

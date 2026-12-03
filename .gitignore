@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# ค่าลับและค่าเฉพาะเครื่อง
+.env
+.env.*
+!.env.example
+
+# ฐานข้อมูลที่สร้างจาก npm run db:reset
+apps/api/data/*.db
+apps/api/data/*.db-*
+
+# ผลลัพธ์ที่สร้างอัตโนมัติ
+dist/
+coverage/
+.screenshots/
+*.log
+
+# ระบบปฏิบัติการและ Editor
+.DS_Store
+Thumbs.db
+.idea/

@@ -1,0 +1,126 @@
+/* NovaDesk Design System สำหรับ Tailwind CSS v4
+   ไฟล์นี้คือ Design Tokens ตัวจริง นำไปใช้ใน Starter Repo ได้ทันที
+   - Mockup: build เป็น app.css ด้วย npx @tailwindcss/cli -i novadesk.css -o app.css
+   - ในโปรเจกต์จริง: ลบส่วน @font-face แล้วติดตั้ง @fontsource-variable/inter และ @fontsource-variable/anuphan แทน */
+
+@import "tailwindcss";
+
+/* ---------- ฟอนต์: Inter (อังกฤษ ตัวเลข) + Anuphan (ไทย) ----------
+   Inter ไม่มีอักษรไทย เบราว์เซอร์จึงใช้ Anuphan กับอักษรไทยโดยอัตโนมัติ */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Anuphan Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 700;
+  src: url('fonts/anuphan-thai-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC;
+}
+
+@theme {
+  --font-sans: 'Inter Variable', 'Anuphan Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* พื้นและตัวอักษร */
+  --color-ink: #1B2430;
+  --color-ink-2: #536070;
+  --color-ink-3: #8A95A3;          /* Placeholder และเส้นประเท่านั้น ห้ามใช้กับข้อมูล */
+  --color-paper: #F3F5F7;
+  --color-surface: #FFFFFF;
+  --color-line: #DCE1E6;
+  --color-line-strong: #C3CAD2;
+  --color-note: #FBF8EF;           /* พื้นบันทึกภายใน */
+  --color-row-hover: #F8FAFB;
+  --color-avatar: #D9E1EC;
+
+  /* แถบเมนูซ้าย (พื้น ink) */
+  --color-nav-text: #C9D1DB;
+  --color-nav-muted: #8F9BAA;
+  --color-nav-alert: #F0A49C;
+  --color-note-line: #EADFC3;
+
+  /* แบรนด์: ปุ่มหลัก ลิงก์ สิ่งที่เลือก Focus ring */
+  --color-brand: #2446A8;
+  --color-brand-hover: #1C3888;
+  --color-brand-soft: #E7ECF8;
+
+  /* SLA: สงวนไว้ใช้กับ SLA เท่านั้น */
+  --color-sla-ok: #2F7D5B;
+  --color-sla-ok-soft: #E3F1EA;
+  --color-sla-risk: #946106;
+  --color-sla-risk-soft: #FBF0D9;
+  --color-sla-breach: #B83227;
+  --color-sla-breach-soft: #F8E3E1;
+  --color-sla-paused: #8A95A3;
+
+  /* ขนาดตัวอักษร (เล็กกว่าค่าเริ่มต้นของ Tailwind 1 ขั้น เหมาะกับหน้าจอทำงานที่ข้อมูลหนาแน่น) */
+  --text-2xs: 0.6875rem;           /* อักษรย่อใน Avatar เท่านั้น */
+  --text-2xs--line-height: 1;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.55;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.4;
+  --text-2xl: 1.625rem;
+  --text-2xl--line-height: 1.3;
+
+  /* มุมโค้ง: เล็กสำหรับ Control และป้าย ใหญ่ขึ้นสำหรับแผงและตาราง */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-base text-ink antialiased;
+  }
+  :focus-visible {
+    @apply rounded-sm outline-none ring-3 ring-brand/35;
+  }
+}
+
+@layer components {
+  /* SLA Fuse: แถบสัดส่วนเวลาที่ใช้ไปของ SLA ขั้นถัดไป
+     ใช้: <div class="fuse" data-state="ok|risk|breach|paused" style="--used: 79"> */
+  .fuse { @apply grid min-w-36 gap-0.5; }
+  .fuse-track { @apply h-1.5 overflow-hidden rounded-full bg-line; }
+  .fuse-fill { @apply h-full rounded-full bg-sla-ok; width: calc(var(--used, 0) * 1%); }
+  .fuse-label { @apply flex justify-between gap-2 text-sm whitespace-nowrap text-ink-2 tabular-nums; }
+  .fuse-label strong { @apply font-semibold text-ink; }
+  .fuse[data-state='risk'] .fuse-fill { @apply bg-sla-risk; }
+  .fuse[data-state='risk'] .fuse-label strong { @apply text-sla-risk; }
+  .fuse[data-state='breach'] .fuse-track { @apply bg-sla-breach-soft; }
+  .fuse[data-state='breach'] .fuse-fill { @apply w-full bg-sla-breach; }
+  .fuse[data-state='breach'] .fuse-label strong { @apply text-sla-breach; }
+  .fuse[data-state='paused'] .fuse-fill { background: repeating-linear-gradient(-45deg, var(--color-sla-paused) 0 4px, transparent 4px 7px); }
+
+  /* Priority: ขีด 4 ระดับ แสดงขีดว่างด้วยเพื่อให้เทียบระดับได้ทันที
+     (ไม่ใช้ไอคอน signal ของ Lucide เพราะไม่แสดงขีดว่าง ทำให้ P3 และ P4 อ่านยากที่ขนาดเล็ก)
+     ใช้: <span class="priority" data-level="1"><i><b></b><b></b><b></b><b></b></i>P1</span> */
+  .priority { @apply inline-flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap; }
+  .priority i { @apply inline-grid h-3 grid-flow-col items-end gap-0.5; }
+  .priority b { @apply w-[3px] rounded-[1px] bg-line-strong; }
+  .priority b:nth-child(1) { @apply h-1; }
+  .priority b:nth-child(2) { @apply h-[7px]; }
+  .priority b:nth-child(3) { @apply h-2.5; }
+  .priority b:nth-child(4) { @apply h-3; }
+  .priority[data-level='1'] b { @apply bg-ink; }
+  .priority[data-level='2'] b:nth-child(-n+3) { @apply bg-ink; }
+  .priority[data-level='3'] b:nth-child(-n+2) { @apply bg-ink; }
+  .priority[data-level='4'] b:nth-child(1) { @apply bg-ink; }
+
+  /* ระดับสัญญา MA: แยกด้วยกรอบ ไม่ใช้สี */
+  .tier { @apply inline-block rounded-sm border border-line-strong px-1.5 text-xs whitespace-nowrap text-ink-2; }
+  .tier-premium { @apply border-[1.5px] border-ink font-semibold text-ink; }
+  .tier-basic { @apply border-dashed; }
+}
