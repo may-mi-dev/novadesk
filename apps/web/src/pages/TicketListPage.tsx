@@ -1,5 +1,6 @@
 import { Plus, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { EngineerCell } from '../components/EngineerCell'
 import { IntakeDialog } from '../components/IntakeDialog'
 import { SLA_ROW_SHADOW, SlaFuse } from '../components/SlaFuse'
@@ -248,8 +249,10 @@ export const TicketListPage = () => {
                     key={ticket.id}
                     className={`border-b border-line last:border-b-0 hover:bg-row-hover ${SLA_ROW_SHADOW[ticket.sla.state]}`}
                   >
-                    <td className="px-3 py-3 text-sm whitespace-nowrap text-ink-2">
-                      {ticket.code}
+                    <td className="px-3 py-3 text-sm whitespace-nowrap">
+                      <Link to={`/tickets/${ticket.code}`} className="text-brand hover:underline">
+                        {ticket.code}
+                      </Link>
                     </td>
                     <td className="px-3 py-3">
                       <div className="font-medium">{ticket.title}</div>

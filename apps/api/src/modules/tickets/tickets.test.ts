@@ -55,6 +55,35 @@ describe('Tickets API', () => {
       expect(body.events[0].body).toBe('รับแจ้งเหตุ ND-2038')
     })
 
+    it('คืนป้ายข้อความและขั้น SLA สำหรับหน้ารายละเอียด', async () => {
+      const res = await app.request('/api/tickets/ND-2042')
+      const body = await res.json()
+
+      expect(body.priorityLabel).toBe('P2 สูง')
+      expect(body.statusLabel).toBe('ตอบรับแล้ว')
+      expect(body.contract.tierLabel).toBe('Premium')
+      expect(body.slaSteps.map((s: { key: string; status: string }) => [s.key, s.status])).toEqual([
+        ['reported', 'done'],
+        ['ack', 'done'],
+        ['onsite', 'current'],
+        ['resolve', 'upcoming']
+      ])
+    })
+
+    it('activeDispatch เป็น null เมื่อยังไม่ส่งช่าง และเป็นการส่งช่างที่ยังไม่จบหลังส่งช่าง', async () => {
+      const before = await (await app.request('/api/tickets/ND-2042')).json()
+      expect(before.activeDispatch).toBeNull()
+
+      await app.request('/api/tickets/ND-2042/dispatches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ engineerId: 'eng-sukanya' })
+      })
+
+      const after = await (await app.request('/api/tickets/ND-2042')).json()
+      expect(after.activeDispatch).toMatchObject({ engineerId: 'eng-sukanya', status: 'assigned' })
+    })
+
     it('ตอบ 404 เมื่อไม่พบ Ticket', async () => {
       const res = await app.request('/api/tickets/ND-9999')
 

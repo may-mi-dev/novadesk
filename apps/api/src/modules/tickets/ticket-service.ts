@@ -1,12 +1,22 @@
 import { and, asc, eq, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../../db/client'
-import { contracts, customers, engineers, sites, ticketEvents, tickets } from '../../db/schema'
+import {
+  contracts,
+  customers,
+  dispatches,
+  engineers,
+  sites,
+  ticketEvents,
+  tickets
+} from '../../db/schema'
 import { notFound, unprocessable } from '../../lib/errors'
 import { formatThaiDate, toThaiIsoDate } from '../../lib/thai-date'
 import { calcSla } from '../../legacy/sla'
 import { sortByCodeDesc, toTicketRow } from '../../legacy/ticket-utils'
 import { isContractActive } from '../contracts/contract-service'
+import { priorityLabel, statusLabel, tierLabel } from './format-ticket'
+import { buildSlaSteps } from './sla-steps'
 import { nextTicketCode } from './ticket-code'
 import type { CreateTicketInput, ListTicketsQuery } from './ticket-schema'
 
@@ -125,14 +135,23 @@ export const getTicketByCode = async (db: Db, code: string, now: Date) => {
     .from(ticketEvents)
     .where(eq(ticketEvents.ticketId, row.ticket.id))
     .orderBy(asc(ticketEvents.createdAt), asc(ticketEvents.id))
+  // การส่งช่างที่ยังไม่จบ (มีได้ครั้งละ 1 รายการ) สำหรับแผงส่งช่างไปหน้างาน
+  const [activeDispatch] = await db
+    .select()
+    .from(dispatches)
+    .where(and(eq(dispatches.ticketId, row.ticket.id), ne(dispatches.status, 'done')))
 
   return {
     ...row.ticket,
+    statusLabel: statusLabel(row.ticket.status),
+    priorityLabel: priorityLabel(row.ticket.priority),
     customer: row.customer,
-    contract: row.contract,
+    contract: { ...row.contract, tierLabel: tierLabel(row.contract.tier) },
     site: site ?? null,
     engineer: row.engineer,
     sla: calcSla(row.ticket, row.contract.tier, now),
+    slaSteps: buildSlaSteps(row.ticket, row.contract.tier),
+    activeDispatch: activeDispatch ?? null,
     events
   }
 }

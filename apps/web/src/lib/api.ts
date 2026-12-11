@@ -68,3 +68,93 @@ export const postJson = async <T>(path: string, body: unknown): Promise<T> =>
     }),
     path
   )
+
+export const patchJson = async <T>(path: string, body: unknown): Promise<T> =>
+  readJson<T>(
+    await fetch(path, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }),
+    path
+  )
+
+// ---------- รายละเอียด Ticket และการส่งช่าง (Day 2) ----------
+
+export type EngineerStatus = 'available' | 'busy' | 'en_route' | 'onsite' | 'off'
+export type TicketEventKind = 'customer_message' | 'reply' | 'internal_note' | 'system'
+
+export type SlaStep = {
+  key: 'reported' | 'ack' | 'onsite' | 'resolve'
+  label: string
+  status: 'done' | 'current' | 'upcoming'
+  doneAt: string | null
+  dueAt: string | null
+  targetLabel: string | null
+  lateByMinutes: number | null
+}
+
+export type TicketEvent = {
+  id: number
+  kind: TicketEventKind
+  author: string
+  body: string
+  createdAt: string
+}
+
+export type TicketDetail = {
+  id: number
+  code: string
+  title: string
+  priority: 1 | 2 | 3 | 4
+  priorityLabel: string
+  status: TicketStatus
+  statusLabel: string
+  requiresOnsite: boolean
+  channel: TicketChannel
+  pausedReason: string | null
+  reportedAt: string
+  customer: { id: string; name: string; contactName: string; contactPhone: string }
+  contract: Contract & { tierLabel: string }
+  site: { id: string; name: string; address: string } | null
+  engineer: { id: string; name: string; initials: string } | null
+  sla: {
+    stage: 'ack' | 'onsite' | 'resolve' | null
+    stageName: string
+    state: SlaState
+    label: string
+    target: string
+    usedPercent: number
+    remainingMinutes: number
+  }
+  slaSteps: SlaStep[]
+  activeDispatch: Dispatch | null
+  events: TicketEvent[]
+}
+
+export type EngineerSuggestion = {
+  engineerId: string
+  name: string
+  initials: string
+  team: string
+  status: EngineerStatus
+  currentSite: { id: string; name: string } | null
+  sameCustomer: boolean
+  distanceKm: number
+  etaMinutes: number
+  fitsSla: boolean
+  lateByMinutes: number | null
+}
+
+export type EngineerSuggestions = {
+  ticketCode: string
+  onsiteRemainingMinutes: number
+  items: EngineerSuggestion[]
+}
+
+export type Dispatch = {
+  id: number
+  ticketId: number
+  engineerId: string
+  status: 'assigned' | 'en_route' | 'onsite' | 'done'
+}
