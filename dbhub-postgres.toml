@@ -1,0 +1,18 @@
+# DBHub สำหรับ PostgreSQL 16 ในคลาสเรียน (docker-compose.yml, container novadesk-postgres)
+# แยกจาก dbhub.toml (SQLite) เพื่อให้ Tool ของ Lab 10.1 ยังชื่อ execute_sql และ search_objects เหมือนเดิม
+# ต้องเปิดฐานข้อมูลก่อน: docker compose up -d
+[[sources]]
+id = "novadesk_pg"
+dsn = "postgres://novadesk:novadesk@localhost:5432/novadesk?sslmode=disable"
+connection_timeout = 10
+
+[[tools]]
+name = "execute_sql"
+source = "novadesk_pg"
+# อ่านอย่างเดียวตามแนวทางของ Lab 10.1 ถ้าอาจารย์ให้สร้างตารางผ่าน MCP ให้เปลี่ยนเป็น false ชั่วคราว
+readonly = true
+max_rows = 200
+
+[[tools]]
+name = "search_objects"
+source = "novadesk_pg"
