@@ -1,7 +1,8 @@
 # DBHub สำหรับ NovaDesk: ฐานข้อมูลพัฒนาเท่านั้น อ่านอย่างเดียว
 [[sources]]
 id = "novadesk"
-dsn = "sqlite:///${CLAUDE_PROJECT_DIR}/apps/api/data/novadesk.db"
+# Path สัมพัทธ์อ้างจากโฟลเดอร์ของไฟล์นี้ (รากโปรเจกต์) ใช้ได้ทุกเครื่องโดยไม่พึ่งตัวแปร
+dsn = "sqlite:///./apps/api/data/novadesk.db"
 
 [[tools]]
 name = "execute_sql"
