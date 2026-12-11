@@ -1,11 +1,14 @@
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, ne, or, sql, type SQL } from 'drizzle-orm'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import type { Db } from '../../db/client'
 import { contracts, customers, engineers, sites, ticketEvents, tickets } from '../../db/schema'
-import { notFound } from '../../lib/errors'
+import { notFound, unprocessable } from '../../lib/errors'
+import { formatThaiDate, toThaiIsoDate } from '../../lib/thai-date'
 import { calcSla } from '../../legacy/sla'
 import { sortByCodeDesc, toTicketRow } from '../../legacy/ticket-utils'
+import { isContractActive } from '../contracts/contract-service'
 import { nextTicketCode } from './ticket-code'
-import type { CreateTicketInput } from './ticket-schema'
+import type { CreateTicketInput, ListTicketsQuery } from './ticket-schema'
 
 const ticketRows = (db: Db) =>
   db
@@ -15,28 +18,70 @@ const ticketRows = (db: Db) =>
     .innerJoin(contracts, eq(tickets.contractId, contracts.id))
     .leftJoin(engineers, eq(tickets.engineerId, engineers.id))
 
-/** รายการ Ticket ที่ยังไม่ปิด (ยังใช้ legacy/ticket-utils ประกอบแถว) */
-export const listTickets = async (db: Db, now: Date) => {
-  const rows = await ticketRows(db)
-  const open = rows.filter((row) => row.ticket.status !== 'resolved')
-  return sortByCodeDesc(open.map((row) => toTicketRow(row, now)))
+// อักขระพิเศษของ LIKE ต้อง Escape เพื่อให้ค้นตามตัวอักษรจริง
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${char}`)
+
+const searchCondition = (q: string): SQL | undefined => {
+  const pattern = `%${escapeLike(q)}%`
+  const contains = (column: AnySQLiteColumn) => sql`${column} LIKE ${pattern} ESCAPE '\\'`
+  return or(
+    contains(tickets.code),
+    contains(tickets.title),
+    contains(customers.name),
+    contains(contracts.number)
+  )
+}
+
+/**
+ * รายการ Ticket (ยังใช้ legacy/ticket-utils ประกอบแถว)
+ * ค่าเริ่มต้นคืนเฉพาะ Ticket ที่ยังไม่ปิด ถ้าระบุ status จะกรองตามสถานะนั้นแทน
+ * q ค้นจากเลข Ticket, เรื่อง, ชื่อลูกค้า และเลขสัญญา
+ */
+export const listTickets = async (db: Db, now: Date, query: ListTicketsQuery = {}) => {
+  const rows = await ticketRows(db).where(
+    and(
+      query.status ? eq(tickets.status, query.status) : ne(tickets.status, 'resolved'),
+      query.tier ? eq(contracts.tier, query.tier) : undefined,
+      query.customerId ? eq(tickets.customerId, query.customerId) : undefined,
+      query.q ? searchCondition(query.q) : undefined
+    )
+  )
+  return sortByCodeDesc(rows.map((row) => toTicketRow(row, now)))
+}
+
+/** ตรวจว่าสัญญาเป็นของลูกค้ารายนี้และยังใช้งานอยู่ ณ วันที่รับแจ้ง */
+const findUsableContract = async (db: Db, input: CreateTicketInput, now: Date) => {
+  const [contract] = await db.select().from(contracts).where(eq(contracts.id, input.contractId))
+  if (!contract) throw notFound(`ไม่พบสัญญารหัส ${input.contractId} ตรวจรหัสสัญญาอีกครั้ง`)
+
+  if (contract.customerId !== input.customerId) {
+    throw unprocessable(
+      'CONTRACT_CUSTOMER_MISMATCH',
+      `บันทึกไม่ได้ สัญญา ${contract.number} ไม่ใช่สัญญาของลูกค้ารายนี้ เลือกสัญญาของลูกค้าที่แจ้งเหตุ`
+    )
+  }
+  if (!isContractActive(contract, toThaiIsoDate(now))) {
+    throw unprocessable(
+      'CONTRACT_EXPIRED',
+      `บันทึกไม่ได้ สัญญา ${contract.number} สิ้นสุดแล้วเมื่อ ${formatThaiDate(contract.endDate)} เลือกสัญญาที่ยังใช้งานอยู่ หรือแจ้งผู้ดูแลลูกค้า`
+    )
+  }
+  return contract
 }
 
 /**
  * สร้าง Ticket ใหม่พร้อมบันทึกเหตุการณ์ "รับแจ้งเหตุ"
  *
  * ขั้นตอน
- * 1. ออกเลข Ticket ถัดไปด้วย nextTicketCode
- * 2. ตรวจว่ามีสัญญาที่ระบุ
- * 3. บันทึก Ticket สถานะ new พร้อมเวลารับแจ้ง
+ * 1. ตรวจว่าสัญญาเป็นของลูกค้าและยังไม่สิ้นสุด
+ * 2. ออกเลข Ticket ถัดไปด้วย nextTicketCode
+ * 3. บันทึก Ticket สถานะ new พร้อมเวลารับแจ้งและช่องทางแจ้ง
  * 4. บันทึกเหตุการณ์ของระบบใน ticket_events
  */
 export const createTicket = async (db: Db, input: CreateTicketInput, now: Date) => {
+  const contract = await findUsableContract(db, input, now)
   const reportedAt = now.toISOString()
   const code = await nextTicketCode(db)
-
-  const [contract] = await db.select().from(contracts).where(eq(contracts.id, input.contractId))
-  if (!contract) throw notFound(`ไม่พบสัญญารหัส ${input.contractId} ตรวจรหัสสัญญาอีกครั้ง`)
 
   const [ticket] = await db
     .insert(tickets)
@@ -49,6 +94,7 @@ export const createTicket = async (db: Db, input: CreateTicketInput, now: Date) 
       description: input.description ?? '',
       priority: input.priority,
       requiresOnsite: input.requiresOnsite,
+      channel: input.channel,
       status: 'new',
       reportedAt
     })
