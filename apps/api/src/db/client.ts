@@ -18,22 +18,43 @@ export const MIGRATIONS_DIR = join(API_ROOT, 'drizzle')
 export const resolveDbFile = (fileName: string) =>
   fileName === ':memory:' ? fileName : resolve(API_ROOT, fileName)
 
+type QueryMethod = 'run' | 'all' | 'values' | 'get'
+
+const runQuery = (sqlite: DatabaseSync, query: string, params: unknown[], method: QueryMethod) => {
+  const statement = sqlite.prepare(query)
+  const values = params as SQLInputValue[]
+  if (method === 'run') {
+    statement.run(...values)
+    return { rows: [] }
+  }
+  statement.setReturnArrays(true)
+  if (method === 'get') {
+    // Drizzle ต้องการ rows เป็นแถวเดียว (Array ของค่า) หรือ undefined เมื่อไม่พบข้อมูล
+    const row = statement.get(...values) as unknown[] | undefined
+    return { rows: row as unknown[] }
+  }
+  return { rows: statement.all(...values) }
+}
+
+/**
+ * db.batch([...]) รันทุกคำสั่งใน Transaction เดียว ถ้าคำสั่งใดล้มเหลวจะ Rollback ทั้งชุด
+ * node:sqlite ทำงานแบบ Synchronous จึงไม่มีคำขออื่นแทรกระหว่าง BEGIN ถึง COMMIT
+ */
 export const createDb = (sqlite: DatabaseSync): Db =>
   drizzle(
-    async (query, params, method) => {
-      const statement = sqlite.prepare(query)
-      const values = params as SQLInputValue[]
-      if (method === 'run') {
-        statement.run(...values)
-        return { rows: [] }
+    async (query, params, method) => runQuery(sqlite, query, params, method),
+    async (queries) => {
+      sqlite.exec('BEGIN IMMEDIATE')
+      try {
+        const results = queries.map(({ sql, params, method }) =>
+          runQuery(sqlite, sql, params, method)
+        )
+        sqlite.exec('COMMIT')
+        return results
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
       }
-      statement.setReturnArrays(true)
-      if (method === 'get') {
-        // Drizzle ต้องการ rows เป็นแถวเดียว (Array ของค่า) หรือ undefined เมื่อไม่พบข้อมูล
-        const row = statement.get(...values) as unknown[] | undefined
-        return { rows: row as unknown[] }
-      }
-      return { rows: statement.all(...values) }
     },
     { schema }
   )

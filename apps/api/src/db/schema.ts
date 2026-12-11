@@ -128,6 +128,29 @@ export const ticketEvents = sqliteTable(
   (table) => [index('ticket_events_ticket_idx').on(table.ticketId)]
 )
 
+// การส่งช่างไปหน้างาน เดินได้ทางเดียว assigned → en_route → onsite → done
+export const DISPATCH_STATUSES = ['assigned', 'en_route', 'onsite', 'done'] as const
+export type DispatchStatus = (typeof DISPATCH_STATUSES)[number]
+
+export const dispatches = sqliteTable(
+  'dispatches',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ticketId: integer('ticket_id')
+      .notNull()
+      .references(() => tickets.id),
+    engineerId: text('engineer_id')
+      .notNull()
+      .references(() => engineers.id),
+    status: text('status', { enum: DISPATCH_STATUSES }).notNull().default('assigned'),
+    assignedAt: text('assigned_at').notNull(),
+    enRouteAt: text('en_route_at'),
+    onsiteAt: text('onsite_at'),
+    doneAt: text('done_at')
+  },
+  (table) => [index('dispatches_ticket_idx').on(table.ticketId)]
+)
+
 // วันหยุดที่ไม่นับเป็นวันทำการ (ใช้กับสัญญา Standard และ Basic)
 export const holidays = sqliteTable('holidays', {
   date: text('date').primaryKey(),
@@ -142,3 +165,4 @@ export type Ticket = typeof tickets.$inferSelect
 export type NewTicket = typeof tickets.$inferInsert
 export type TicketEvent = typeof ticketEvents.$inferSelect
 export type Holiday = typeof holidays.$inferSelect
+export type Dispatch = typeof dispatches.$inferSelect
