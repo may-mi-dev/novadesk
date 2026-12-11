@@ -21,5 +21,10 @@
 
 ## ข้อควรระวังสำหรับวันถัดไป
 - หลังดึงโค้ดใหม่ให้รัน `npm run db:reset` เพราะมี Migration ใหม่ ถ้า API เปิดค้างอยู่ให้รีสตาร์ต
-- `nextTicketCode` เรียงเลขแบบข้อความ เลขจะซ้ำเมื่อข้ามหลัก (เช่น ND-999 → ND-1000) เป็นโจทย์ Lab 6.1
+- `nextTicketCode` แก้แล้วใน `fix/duplicate-ticket-code` (Issue #1)
+
+## Issue ใหม่ที่พบจาก Characterization Test (ยังไม่แก้ ตั้งใจคงพฤติกรรมเดิม)
+- `sortByCodeDesc` เทียบเลข Ticket เป็นข้อความ ND-999 มาก่อน ND-1000 (บั๊กแบบเดียวกับ Issue #1) และแก้ Array ที่ส่งเข้ามา
+- `toCsv` ไม่ Escape ชื่อลูกค้าและข้อความ SLA ชื่อที่มีจุลภาคทำให้คอลัมน์เลื่อน
+- `validateTicket` ยอมรับ priority ทศนิยม (2.5) และ `priorityLabel` ไม่ตรวจช่วง (ได้ "P5")
 - SLA ยังใช้ `legacy/sla.ts` (นับนาฬิกาธรรมดา) จะแทนด้วย SLA Engine ใน Day 3
