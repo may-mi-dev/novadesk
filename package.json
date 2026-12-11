@@ -20,6 +20,7 @@
     "format:check": "prettier --check .",
     "db:reset": "npm run db:reset -w apps/api",
     "db:generate": "npm run db:generate -w apps/api",
+    "db:to-postgres": "node scripts/sqlite-to-postgres.mjs | docker exec -i novadesk-postgres psql -v ON_ERROR_STOP=1 -q -U novadesk -d novadesk",
     "shot": "node apps/web/scripts/screenshot.mjs"
   },
   "devDependencies": {
