@@ -73,6 +73,154 @@ describe('Tickets API', () => {
   })
 })
 
+describe('POST /api/tickets', () => {
+  let app: ReturnType<typeof createApp>
+
+  const validInput = {
+    customerId: 'cus-vejthara',
+    contractId: 'ma-2569-014',
+    title: 'Wi-Fi ห้องฉุกเฉินใช้งานไม่ได้',
+    priority: 1,
+    channel: 'phone',
+    requiresOnsite: true
+  }
+
+  const post = (body: unknown) =>
+    app.request('/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+
+  beforeEach(async () => {
+    const db = createTestDb()
+    await seedBasic(db)
+    app = createApp({ db, now: () => TEST_NOW })
+  })
+
+  it('สร้าง Ticket ที่ผูกกับลูกค้าและสัญญาที่ยังใช้งานอยู่', async () => {
+    const res = await post(validInput)
+
+    expect(res.status).toBe(201)
+    const body = await res.json()
+    expect(body.code).toMatch(/^ND-\d+$/)
+    expect(body.status).toBe('new')
+    expect(body.channel).toBe('phone')
+    expect(body.requiresOnsite).toBe(true)
+    expect(body.reportedAt).toBe(TEST_NOW.toISOString())
+    expect(body.contract.tier).toBe('premium')
+  })
+
+  it('Ticket ที่สร้างแล้วแสดงในคิวงาน', async () => {
+    const created = await (await post(validInput)).json()
+
+    const res = await app.request(`/api/tickets?q=${created.code}`)
+    const body = await res.json()
+    expect(body.items.map((t: { code: string }) => t.code)).toEqual([created.code])
+  })
+
+  it('ตอบ 422 เมื่อสัญญาสิ้นสุดแล้ว พร้อมบอกวันสิ้นสุดและสิ่งที่ต้องทำ', async () => {
+    const res = await post({
+      ...validInput,
+      customerId: 'cus-pruksa-foods',
+      contractId: 'ma-2568-031'
+    })
+
+    expect(res.status).toBe(422)
+    const body = await res.json()
+    expect(body.error.code).toBe('CONTRACT_EXPIRED')
+    expect(body.error.message).toBe(
+      'บันทึกไม่ได้ สัญญา MA-2568-031 สิ้นสุดแล้วเมื่อ 30 ก.ย. 2569 เลือกสัญญาที่ยังใช้งานอยู่ หรือแจ้งผู้ดูแลลูกค้า'
+    )
+  })
+
+  it('ตอบ 422 เมื่อสัญญาไม่ใช่ของลูกค้ารายนั้น และไม่สร้าง Ticket', async () => {
+    const res = await post({ ...validInput, customerId: 'cus-pruksa-foods' })
+
+    expect(res.status).toBe(422)
+    const body = await res.json()
+    expect(body.error.code).toBe('CONTRACT_CUSTOMER_MISMATCH')
+    expect(body.error.message).toContain('MA-2569-014')
+
+    const list = await (await app.request('/api/tickets')).json()
+    expect(list.total).toBe(5)
+  })
+
+  it('ตอบ 400 เมื่อไม่ได้เลือกสัญญา', async () => {
+    const { contractId: _omit, ...withoutContract } = validInput
+    const res = await post(withoutContract)
+
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error.code).toBe('VALIDATION_ERROR')
+    expect(body.error.message).toContain('contractId')
+  })
+
+  it('ตอบ 400 เมื่อระดับความสำคัญหรือช่องทางแจ้งไม่ถูกต้อง', async () => {
+    expect((await post({ ...validInput, priority: 5 })).status).toBe(400)
+    expect((await post({ ...validInput, channel: 'fax' })).status).toBe(400)
+  })
+
+  it('ตอบ 404 เมื่อไม่พบสัญญา', async () => {
+    const res = await post({ ...validInput, contractId: 'ma-0000-000' })
+
+    expect(res.status).toBe(404)
+  })
+})
+
+describe('GET /api/tickets ค้นหาและกรอง', () => {
+  let app: ReturnType<typeof createApp>
+
+  const codes = async (query: string) => {
+    const res = await app.request(`/api/tickets?${query}`)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    return body.items.map((t: { code: string }) => t.code)
+  }
+
+  beforeEach(async () => {
+    const db = createTestDb()
+    await seedBasic(db)
+    app = createApp({ db, now: () => TEST_NOW })
+  })
+
+  it('ค้นด้วยเลข Ticket', async () => {
+    expect(await codes('q=ND-2042')).toEqual(['ND-2042'])
+  })
+
+  it('ค้นด้วยเรื่อง โดยไม่สนตัวพิมพ์เล็กใหญ่', async () => {
+    expect(await codes('q=raid')).toEqual(['ND-2038'])
+  })
+
+  it('ค้นด้วยชื่อลูกค้า', async () => {
+    expect(await codes(`q=${encodeURIComponent('เวชธารา')}`)).toEqual(['ND-2042', 'ND-2038'])
+  })
+
+  it('ค้นด้วยเลขสัญญา', async () => {
+    expect(await codes('q=MA-2569-021')).toEqual(['ND-2040'])
+  })
+
+  it('กรองด้วยสถานะ ระดับสัญญา และลูกค้า', async () => {
+    expect(await codes('status=waiting_customer')).toEqual(['ND-2027'])
+    expect(await codes('tier=premium')).toEqual(['ND-2044', 'ND-2042', 'ND-2038'])
+    expect(await codes('customerId=cus-napalai-logis')).toEqual(['ND-2044'])
+  })
+
+  it('ใช้คำค้นร่วมกับตัวกรองได้', async () => {
+    expect(await codes('q=MA-2569&tier=standard')).toEqual(['ND-2040', 'ND-2027'])
+  })
+
+  it('คืนรายการว่างเมื่อค้นไม่พบ', async () => {
+    expect(await codes('q=ไม่มีเรื่องนี้')).toEqual([])
+  })
+
+  it('ตอบ 400 เมื่อสถานะไม่ถูกต้อง', async () => {
+    const res = await app.request('/api/tickets?status=closed')
+
+    expect(res.status).toBe(400)
+  })
+})
+
 describe('createTicket', () => {
   it('สร้าง Ticket ใหม่ต่อจากเลขล่าสุด สถานะเริ่มต้นเป็น new', async () => {
     const db = createTestDb()
@@ -85,6 +233,7 @@ describe('createTicket', () => {
         contractId: 'ma-2569-014',
         title: 'เครื่องพิมพ์ห้องจ่ายยาไม่พิมพ์',
         priority: 3,
+        channel: 'phone',
         requiresOnsite: false
       },
       TEST_NOW
