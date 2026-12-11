@@ -6,6 +6,7 @@ const navItems = [
   // เมนูอื่นตาม Mockup (งานของฉัน, ทีม, สัญญา MA, SLA วันนี้) จะเพิ่มระหว่าง Workshop
 ]
 
+// หน้าแต่ละหน้าเป็นเจ้าของแถบด้านบน (ช่องค้นหาและปุ่มหลัก) และเนื้อหาของตัวเอง
 export const AppLayout = () => (
   <div className="grid min-h-screen grid-cols-[232px_1fr]">
     <aside className="flex flex-col gap-6 bg-ink px-3 py-5">
@@ -33,8 +34,8 @@ export const AppLayout = () => (
         </ul>
       </nav>
     </aside>
-    <main className="min-w-0 px-8 py-7">
+    <div className="flex min-w-0 flex-col">
       <Outlet />
-    </main>
+    </div>
   </div>
 )
