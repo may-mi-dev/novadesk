@@ -15,8 +15,8 @@ export const TierBadge = ({ tier, label }: { tier: ContractTier; label: string }
   return <span className={`tier ${variant}`}>{label}</span>
 }
 
-// Priority: ขีด 4 ระดับพร้อมขีดว่าง
-export const PriorityBars = ({ level }: { level: 1 | 2 | 3 | 4 }) => (
+// Priority: ขีด 4 ระดับพร้อมขีดว่าง label แทนป้าย P1-P4 ได้ เช่น "P2 สูง"
+export const PriorityBars = ({ level, label }: { level: 1 | 2 | 3 | 4; label?: string }) => (
   <span className="priority" data-level={level}>
     <i aria-hidden="true">
       <b />
@@ -24,7 +24,7 @@ export const PriorityBars = ({ level }: { level: 1 | 2 | 3 | 4 }) => (
       <b />
       <b />
     </i>
-    P{level}
+    {label ?? `P${level}`}
   </span>
 )
 

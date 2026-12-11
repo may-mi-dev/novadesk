@@ -22,6 +22,13 @@
       "when": 1796954618081,
       "tag": "0002_ticket_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796972424144,
+      "tag": "0003_dispatches",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,38 @@
 # HANDOFF
 
-อัปเดตล่าสุด: Workshop Day 1 (Branch `feature/ticket-intake`)
+อัปเดตล่าสุด: Workshop Day 2 (Branch `feature/dispatch-engineer`, 11 ธ.ค. 2569)
+
+## Day 2: ส่งช่างไปหน้างานและติดตามสถานะ
+
+### เสร็จแล้ว
+- สเปก `docs/specs/dispatch.md` (AC-1 ถึง AC-6) เทสต์เขียนก่อนโดย test-writer (commit `test: ... (red)`)
+- API: `GET /api/tickets/:code/engineer-suggestions` (ETA Haversine, sameCustomer, fitsSla/lateByMinutes)
+- API: `POST /api/tickets/:code/dispatches`, `PATCH /api/dispatches/:id` (assigned → en_route → onsite → done)
+- ตาราง `dispatches` (Migration `0003_dispatches.sql`) และ `db.batch` ใน `db/client.ts` เขียนหลายตารางใน Transaction เดียว
+- รายละเอียด Ticket (`GET /api/tickets/:code`) เพิ่ม `slaSteps` (ทั้ง 4 ขั้น พร้อม `lateByMinutes`), `activeDispatch`, ป้ายข้อความ
+- หน้า `/tickets/:code` (AC-7): ขั้น SLA `<ol>` + `aria-current="step"`, ประวัติ, แผง SLA, ตัวเลือกช่าง `role="listbox"` (Tab, ↑/↓, Enter, Esc), ปุ่ม "ส่ง[ชื่อ]ไปหน้างาน", Toast
+- ภาพ `docs/screenshots/day2-ticket-detail.png`, `day2-dispatch-toast.png`
+- `npm test` 145 ผ่าน, `npm run typecheck` ผ่าน
+
+### ไฟล์สำคัญ
+- `apps/api/src/modules/dispatches/` (eta, service, routes, schema, tests)
+- `apps/api/src/modules/tickets/sla-steps.ts` (+ test)
+- `apps/web/src/pages/TicketDetailPage.tsx`, `components/EngineerPicker.tsx`, `components/SlaSteps.tsx`, `lib/thai-time.ts`
+
+### ยังค้าง (จากรีวิว code-reviewer และ Mockup)
+- POST ส่งช่างสองคำขอพร้อมกันยังซ้อนได้ (ควรเพิ่ม partial unique index บน `dispatches.ticket_id` ที่ยังไม่ done)
+- PATCH Dispatch ไม่ตรวจว่า Ticket ปิดแล้ว, `tickets.onsite_at` ถูกเขียนทับเมื่อส่งช่างครั้งที่สอง
+- หน้า `/tickets/:code` ยังไม่มีแถบค้นหาด้านบน, ปุ่ม "รวมกับ Ticket อื่น" และ "ปิด Ticket", ช่องตอบลูกค้าและบันทึกภายใน, ชื่อทีมที่หัวแผงส่งช่าง, ปุ่มเปลี่ยนสถานะ Dispatch (en_route/onsite/done)
+- หลังส่งช่างสำเร็จ Focus ไปอยู่ที่ body ควรย้ายไปที่หัวแผงส่งช่าง
+- `apps/web` ยังไม่มีชุดเทสต์ ไอคอนช่องทาง Mail/MessageCircle/Monitor และ Clock ยังไม่อยู่ในตาราง design.md
+- `npm run db:to-postgres` ยังไม่คัดลอกตาราง `dispatches`
+- ESLint: error เดิมใน `IntakeDialog.tsx` (set-state-in-effect) ยังไม่แก้
+
+### ข้อควรระวัง
+- มี Migration ใหม่ ต้อง `npm run db:reset` และรีสตาร์ต `npm run dev` (API เปิดไฟล์ฐานข้อมูลค้าง)
+- เวลาใน seed นับจากตอน reset ถ้าทิ้งไว้นาน ND-2042 จะเกิน SLA
+
+# Day 1 (`feature/ticket-intake`)
 
 ## เสร็จแล้ว
 - แผนที่อนุมัติ: `docs/plans/day1-ticket-intake.md`
