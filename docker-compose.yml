@@ -1,0 +1,27 @@
+# PostgreSQL 16 สำหรับฝึกในคลาสเรียน (ฐานข้อมูลพัฒนาในเครื่องเท่านั้น)
+# เริ่ม: docker compose up -d   หยุด: docker compose stop
+# ค่ารหัสผ่านเป็นค่าเริ่มต้นสำหรับเครื่องพัฒนา เปลี่ยนได้ด้วยตัวแปร POSTGRES_* ใน Shell หรือไฟล์ .env
+services:
+  postgres:
+    image: postgres:16
+    container_name: novadesk-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-novadesk}
+      POSTGRES_USER: ${POSTGRES_USER:-novadesk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-novadesk}
+      TZ: Asia/Bangkok
+      PGTZ: Asia/Bangkok
+    ports:
+      # เปิดเฉพาะในเครื่อง ไม่ให้เครื่องอื่นในเครือข่ายเข้าถึง
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - novadesk-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h localhost']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  novadesk-pgdata:
